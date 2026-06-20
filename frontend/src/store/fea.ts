@@ -16,6 +16,7 @@ export const useFEAStore = defineStore('fea', () => {
   const showDeformed = ref(false);
   const deformationScale = ref(10);
   const selectedElement = ref<number | null>(null);
+  const selectedNode = ref<number | null>(null);
   const heatmapMode = ref<'stress' | 'strain' | 'force'>('stress');
 
   // ─── Actions ──────────────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ export const useFEAStore = defineStore('fea', () => {
     selectedPreset.value = name;
     result.value = null;
     selectedElement.value = null;
+    selectedNode.value = null;
     switch (name) {
       case 'cantilever':
         model.value = presetCantileverBeam();
@@ -58,9 +60,18 @@ export const useFEAStore = defineStore('fea', () => {
     model.value.loads.push({ nodeId, fx, fy });
   }
 
-  function toggleFixed(nodeId: number) {
+  function selectNode(id: number | null) {
+    selectedNode.value = id;
+  }
+
+  function toggleFixedX(nodeId: number) {
     const node = model.value.nodes.find((n) => n.id === nodeId);
-    if (node) node.fixed = !node.fixed;
+    if (node) node.fixedX = !node.fixedX;
+  }
+
+  function toggleFixedY(nodeId: number) {
+    const node = model.value.nodes.find((n) => n.id === nodeId);
+    if (node) node.fixedY = !node.fixedY;
   }
 
   // ─── Computed ─────────────────────────────────────────────────────────────
@@ -110,6 +121,16 @@ export const useFEAStore = defineStore('fea', () => {
     return colors;
   });
 
+  const reactionForcesByNode = computed(() => {
+    const map = new Map<number, { fx: number; fy: number }>();
+    if (result.value) {
+      for (const r of result.value.reactionForces) {
+        map.set(r.nodeId, { fx: r.fx, fy: r.fy });
+      }
+    }
+    return map;
+  });
+
   return {
     model,
     result,
@@ -117,16 +138,20 @@ export const useFEAStore = defineStore('fea', () => {
     showDeformed,
     deformationScale,
     selectedElement,
+    selectedNode,
     heatmapMode,
     maxStress,
     maxDisplacement,
     elementColors,
+    reactionForcesByNode,
     loadPreset,
     solve,
     toggleDeformed,
     selectElement,
+    selectNode,
     setHeatmapMode,
     addLoad,
-    toggleFixed,
+    toggleFixedX,
+    toggleFixedY,
   };
 });

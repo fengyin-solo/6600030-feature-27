@@ -58,10 +58,9 @@ export function solve(model: FEAModel): FEAResult {
   const penalty = 1e15;
   const fixedDofs: number[] = [];
   for (const node of nodes) {
-    if (node.fixed) {
-      const idx = nodeIndex.get(node.id)!;
-      fixedDofs.push(idx * 2, idx * 2 + 1);
-    }
+    const idx = nodeIndex.get(node.id)!;
+    if (node.fixedX) fixedDofs.push(idx * 2);
+    if (node.fixedY) fixedDofs.push(idx * 2 + 1);
   }
   for (const d of fixedDofs) {
     K[d][d] += penalty;
@@ -123,7 +122,7 @@ export function solve(model: FEAModel): FEAResult {
   // Compute reaction forces at fixed nodes
   const reactionForces: { nodeId: number; fx: number; fy: number }[] = [];
   for (const node of nodes) {
-    if (!node.fixed) continue;
+    if (!node.fixedX && !node.fixedY) continue;
     const idx = nodeIndex.get(node.id)!;
     let rx = 0, ry = 0;
     for (let j = 0; j < dof; j++) {
@@ -217,7 +216,8 @@ export function buildTrussBeam(
         id,
         x: ix * dx,
         y: iy * dy,
-        fixed: ix === 0,
+        fixedX: ix === 0,
+        fixedY: ix === 0,
         displacementX: 0,
         displacementY: 0,
       });
@@ -302,17 +302,19 @@ export function buildBridgeTruss(
   nPanels: number
 ): FEAModel {
   const model = buildTrussBeam(span, height, nPanels, 1);
-  // Simply supported: fix left bottom (pin), right bottom (roller - only y fixed)
   for (const node of model.nodes) {
-    node.fixed = false;
+    node.fixedX = false;
+    node.fixedY = false;
   }
   const leftBottom = model.nodes.find((n) => n.x === 0 && n.y === 0);
   const rightBottom = model.nodes.find((n) => n.x === span && n.y === 0);
-  if (leftBottom) leftBottom.fixed = true;
+  if (leftBottom) {
+    leftBottom.fixedX = true;
+    leftBottom.fixedY = true;
+  }
   if (rightBottom) {
-    // Roller: we approximate by fixing y only via very stiff spring in y
-    rightBottom.fixed = true;
-    // We'll handle this by unfixing x in the solve step - for simplicity just fix both
+    rightBottom.fixedX = false;
+    rightBottom.fixedY = true;
   }
 
   // Load at center bottom
@@ -333,9 +335,11 @@ export const presetCantileverBeam = (): FEAModel => buildCantileverBeam(4, 1, 8)
 export const presetBridgeTruss = (): FEAModel => buildBridgeTruss(10, 2, 10);
 export const presetSimpleFrame = (): FEAModel => {
   const model = buildTrussBeam(3, 3, 4, 4);
-  // Fix bottom row
   for (const node of model.nodes) {
-    if (node.y === 0) node.fixed = true;
+    if (node.y === 0) {
+      node.fixedX = true;
+      node.fixedY = true;
+    }
   }
   // Apply load at top center
   const topCenter = model.nodes.reduce((best, n) => {

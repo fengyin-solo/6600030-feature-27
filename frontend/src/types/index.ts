@@ -2,7 +2,8 @@ export interface Node {
   id: number;
   x: number;
   y: number;
-  fixed: boolean;       // boundary condition
+  fixedX: boolean;      // boundary condition - X direction
+  fixedY: boolean;      // boundary condition - Y direction
   displacementX: number;
   displacementY: number;
 }
